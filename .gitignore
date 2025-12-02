@@ -1,0 +1,21 @@
+# Python / Server junk
+__pycache__/
+*.pyc
+venv/
+env/
+.env
+
+# Recorded Audio/Video files (Too big for git)
+*.webm
+*.mp3
+*.wav
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# VS Code settings (optional, but good practice)
+.vscode/
+
+# Transcripts (We want to keep the repo clean)
+transcript_*.txt
