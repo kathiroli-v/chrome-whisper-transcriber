@@ -1,10 +1,16 @@
 // offscreen.js
 
 chrome.runtime.onMessage.addListener(async (message) => {
-  if (message.target === 'offscreen' && message.type === 'START_RECORDING') {
+  if (message.target !== 'offscreen') return;
+
+  if (message.type === 'START_RECORDING') {
     startRecording(message.streamId);
-  } else if (message.target === 'offscreen' && message.type === 'STOP_RECORDING') {
+  } else if (message.type === 'STOP_RECORDING') {
     stopRecording();
+  } else if (message.type === 'PAUSE_RECORDING') {
+    pauseRecording();
+  } else if (message.type === 'RESUME_RECORDING') {
+    resumeRecording();
   }
 });
 
@@ -17,8 +23,6 @@ async function startRecording(streamId) {
       throw new Error('Called startRecording while already recording.');
     }
 
-    console.log("Attempting to capture stream with ID:", streamId);
-
     const media = await navigator.mediaDevices.getUserMedia({
       audio: {
         mandatory: {
@@ -29,20 +33,19 @@ async function startRecording(streamId) {
       video: false
     });
 
-    console.log("Stream captured successfully! Tracks:", media.getAudioTracks().length);
-
     // Create the recorder
     recorder = new MediaRecorder(media, { mimeType: 'audio/webm' });
     
     recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) data.push(event.data);
+      if (event.data.size > 0) {
+        data.push(event.data);
+      }
     };
 
     recorder.onstop = () => {
-      console.log("Recording stopped. Total chunks:", data.length);
+      // Create a single blob from all the chunks
       const blob = new Blob(data, { type: 'audio/webm' });
       
-      // Convert to Base64
       const reader = new FileReader();
       reader.readAsDataURL(blob);
       reader.onloadend = () => {
@@ -54,36 +57,41 @@ async function startRecording(streamId) {
         });
       };
       
-      // Clear data
+      // Cleanup
       recorder = undefined;
       data = [];
+      window.location.hash = '';
     };
 
-    recorder.start();
-    console.log("MediaRecorder started...");
-
-    // This trick keeps the offscreen document alive
+    // CRITICAL FIX: Record in 1-second chunks (1000ms)
+    // This forces the browser to save the audio to our 'data' array 
+    // constantly, preventing data loss during Pause/Resume.
+    recorder.start(1000);
+    
     window.location.hash = 'recording';
   
   } catch (err) {
-    console.error("FATAL ERROR in startRecording:", err);
-    // Send error back to background so we know
-    chrome.runtime.sendMessage({
-      type: 'ERROR',
-      target: 'background',
-      error: err.toString()
-    });
+    console.error("Error:", err);
+    chrome.runtime.sendMessage({ type: 'ERROR', target: 'background', error: err.toString() });
   }
 }
 
 function stopRecording() {
-  console.log("Stopping recording...");
   if (recorder) {
     recorder.stop();
-    // Stop the actual media tracks to turn off the blue icon
+    // Stop the stream tracks to release the red "recording" dot immediately
     recorder.stream.getTracks().forEach((t) => t.stop());
-    window.location.hash = '';
-  } else {
-    console.warn("Stop called but no recorder exists.");
+  }
+}
+
+function pauseRecording() {
+  if (recorder && recorder.state === 'recording') {
+    recorder.pause();
+  }
+}
+
+function resumeRecording() {
+  if (recorder && recorder.state === 'paused') {
+    recorder.resume();
   }
 }

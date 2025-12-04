@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Tab Audio Transcriber",
+  "name": "Whisper Transcriber",
   "version": "1.0",
   "description": "Captures tab audio and transcribes it using OpenAI Whisper.",
   "permissions": [
@@ -8,26 +8,22 @@
     "offscreen",
     "downloads",
     "storage",
-    "notifications"
+    "notifications",
+    "activeTab"
   ],
   "host_permissions": [
     "http://127.0.0.1:5000/*"
   ],
-  
   "action": {
     "default_popup": "popup.html",
-    "default_icon": {
-      "16": "icons/icon16.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
-    }
+    "default_icon": "logo.png"
   },
   "background": {
     "service_worker": "background.js"
   },
   "icons": {
-    "16": "icons/icon16.png",
-    "48": "icons/icon48.png",
-    "128": "icons/icon128.png"
+    "16": "logo.png",
+    "48": "logo.png",
+    "128": "logo.png"
   }
 }

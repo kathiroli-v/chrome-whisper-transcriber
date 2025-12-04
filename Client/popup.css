@@ -1,0 +1,48 @@
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f8f9fa;
+    margin: 0;
+    padding: 0;
+    width: 300px;
+    display: flex;
+    justify-content: center;
+}
+
+.container {
+    text-align: center;
+    padding: 20px;
+    width: 100%;
+}
+
+h1 { font-size: 18px; color: #202124; margin-bottom: 10px; font-weight: 500; }
+.logo { width: 120px; height: auto; margin: 15px auto; display: block; }
+p { font-size: 14px; color: #5f6368; margin-bottom: 20px; }
+
+/* Button Group Layout */
+.button-group {
+    display: flex;
+    gap: 10px; /* Space between buttons */
+    justify-content: center;
+}
+
+button {
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 12px 0;
+    width: 100%;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transition: background-color 0.2s;
+}
+
+button:active { transform: translateY(1px); }
+
+/* Utility to hide elements */
+.hidden { display: none !important; }
+
+/* Specific Colors handled in JS, but defaults here */
+#record-btn { background-color: #2ecc71; }
+#pause-btn { background-color: #f39c12; } /* Orange for Pause */
