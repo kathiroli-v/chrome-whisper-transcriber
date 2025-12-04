@@ -1,17 +1,25 @@
 // background.js
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.storage.local.set({ appState: 'IDLE' });
-});
+// Initialize State
+chrome.runtime.onInstalled.addListener(() => resetState());
+chrome.runtime.onStartup.addListener(() => resetState());
 
-chrome.runtime.onStartup.addListener(() => {
-  chrome.storage.local.set({ appState: 'IDLE' });
-});
+function resetState() {
+    chrome.storage.local.set({ 
+        appState: 'IDLE',
+        progress: 0,
+        stepText: ''
+    });
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'GET_STATUS') {
-    chrome.storage.local.get(['appState'], (result) => {
-      sendResponse({ status: result.appState || 'IDLE' });
+    chrome.storage.local.get(['appState', 'progress', 'stepText'], (result) => {
+      sendResponse({ 
+          status: result.appState || 'IDLE',
+          progress: result.progress || 0,
+          stepText: result.stepText || ''
+      });
     });
     return true; 
   }
@@ -35,14 +43,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
+// --- STATE HELPERS ---
 function setAppState(status) {
     chrome.storage.local.set({ appState: status });
 }
 
-// --- HELPER: Sleep function ---
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+function updateProgress(percent, text) {
+    chrome.storage.local.set({ 
+        progress: percent,
+        stepText: text
+    });
 }
+
+// --- CAPTURE LOGIC ---
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
 let creating; 
 async function setupOffscreenDocument(path) {
@@ -52,9 +66,8 @@ async function setupOffscreenDocument(path) {
     documentUrls: [offscreenUrl]
   });
   if (existingContexts.length > 0) return;
-  if (creating) {
-    await creating;
-  } else {
+  if (creating) await creating;
+  else {
     creating = chrome.offscreen.createDocument({
       url: path,
       reasons: ['USER_MEDIA'],
@@ -76,6 +89,7 @@ async function startCapture(tabId) {
       streamId: streamId
     });
     setAppState('RECORDING');
+    updateProgress(0, "Recording...");
   } catch (err) {
     console.error("Start failed:", err);
     setAppState('IDLE');
@@ -87,19 +101,38 @@ function stopCapture() {
   chrome.runtime.sendMessage({ type: 'STOP_RECORDING', target: 'offscreen' });
 }
 
+// --- TRANSCRIPTION LOGIC & PROGRESS SIMULATION ---
+
+let progressInterval;
+
 async function handleAudioData(base64Data) {
   try {
+    // 1. Sending Phase
+    updateProgress(10, "Preparing audio file...");
+    
     const res = await fetch(base64Data);
     const blob = await res.blob();
     const formData = new FormData();
     formData.append('file', blob, 'audio.webm');
 
+    updateProgress(20, "Sending to server...");
+
+    // 2. Start Simulation for the blocking server call
+    startProgressSimulation();
+
+    // 3. Real Server Request
     const response = await fetch('http://127.0.0.1:5000/transcribe', {
       method: 'POST',
       body: formData
     });
 
+    // 4. Request finished!
+    clearInterval(progressInterval);
+    
     if (!response.ok) throw new Error('Server error');
+    
+    updateProgress(100, "Transcription complete!");
+    
     const result = await response.json();
     downloadTranscript(result.text);
 
@@ -114,10 +147,47 @@ async function handleAudioData(base64Data) {
     }
 
   } catch (error) {
+    clearInterval(progressInterval);
     console.error("Transcription failed:", error);
+    updateProgress(0, "Error: " + error.message);
   } finally {
-    setAppState('IDLE');
+    // Wait a moment so user sees 100%, then reset
+    setTimeout(() => {
+        setAppState('IDLE');
+        updateProgress(0, "");
+    }, 2000);
   }
+}
+
+function startProgressSimulation() {
+    let currentPercent = 20;
+    const steps = [
+        { pct: 30, txt: "Model reading file..." },
+        { pct: 45, txt: "Loading neural network..." },
+        { pct: 60, txt: "Transcribing audio..." },
+        { pct: 75, txt: "Refining text..." },
+        { pct: 85, txt: "Finalizing..." },
+        { pct: 90, txt: "Almost there..." }
+    ];
+    
+    let stepIndex = 0;
+
+    progressInterval = setInterval(() => {
+        // Slowly increment percentage
+        if (currentPercent < 90) {
+            currentPercent += 1; // tick up
+        }
+
+        // Check if we need to update the text based on milestones
+        if (stepIndex < steps.length && currentPercent >= steps[stepIndex].pct) {
+            updateProgress(currentPercent, steps[stepIndex].txt);
+            stepIndex++;
+        } else {
+            // Just update the number
+            chrome.storage.local.set({ progress: currentPercent });
+        }
+
+    }, 300); // Update every 300ms
 }
 
 function downloadTranscript(text) {

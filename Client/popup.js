@@ -1,58 +1,93 @@
 document.addEventListener('DOMContentLoaded', () => {
+  // Elements
   const recordBtn = document.getElementById('record-btn');
   const pauseBtn = document.getElementById('pause-btn');
+  const btnContainer = document.getElementById('btn-container');
   const statusText = document.getElementById('status-text');
+  
+  // Progress Elements
+  const progressSection = document.getElementById('progress-section');
+  const progressPercent = document.getElementById('progress-percent');
+  const progressLine = document.getElementById('progress-line');
+  const featherIcon = document.getElementById('feather-icon');
+  const stepText = document.getElementById('step-text');
 
-  // 1. Check status on load
-  chrome.runtime.sendMessage({ type: 'GET_STATUS' }, (response) => {
-      if (response && response.status) {
-          setUIState(response.status.toLowerCase());
-      }
-  });
+  // Polling Loop to keep UI in sync with Background
+  setInterval(checkStatus, 500);
+  checkStatus(); // Run once immediately
 
-  // 2. Main Button (Start / Stop)
+  function checkStatus() {
+      chrome.runtime.sendMessage({ type: 'GET_STATUS' }, (response) => {
+          if (response) {
+              setUIState(
+                  response.status.toLowerCase(), 
+                  response.progress, 
+                  response.stepText
+              );
+          }
+      });
+  }
+
+  // --- BUTTON HANDLERS ---
   recordBtn.addEventListener('click', async () => {
       const state = recordBtn.getAttribute('data-state');
-
       if (state === 'idle') {
-          // START
           const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
           chrome.runtime.sendMessage({ type: 'START', tabId: tab.id });
-          setUIState('recording');
+          setUIState('recording', 0, '');
       } else {
-          // STOP (Works for both 'recording' and 'paused')
           chrome.runtime.sendMessage({ type: 'STOP' });
-          setUIState('processing');
+          setUIState('processing', 0, 'Starting...');
       }
   });
 
-  // 3. Pause Button (Pause / Resume)
   pauseBtn.addEventListener('click', () => {
       const isPaused = pauseBtn.getAttribute('data-paused') === 'true';
-
       if (!isPaused) {
-          // PAUSE
           chrome.runtime.sendMessage({ type: 'PAUSE' });
-          setUIState('paused');
       } else {
-          // RESUME
           chrome.runtime.sendMessage({ type: 'RESUME' });
-          setUIState('recording');
       }
   });
 
-  function setUIState(state) {
-      // Reset defaults
+  // --- UI UPDATER ---
+  function setUIState(state, progress = 0, text = "") {
+      // 1. HANDLE PROGRESS BAR VISIBILITY
+      if (state === 'processing') {
+          btnContainer.classList.add('hidden'); // Hide buttons
+          progressSection.classList.remove('hidden'); // Show bar
+          statusText.classList.add('hidden'); // Hide main status text
+          
+          // Update Bar & Feather
+          progressLine.style.width = progress + '%';
+          featherIcon.style.left = progress + '%';
+          progressPercent.textContent = progress + '%';
+          stepText.textContent = text;
+
+          // Add wiggle animation class
+          if (progress < 100) {
+              progressSection.classList.add('writing');
+          } else {
+              progressSection.classList.remove('writing');
+          }
+
+      } else {
+          // Not processing (Idle/Recording/Paused)
+          btnContainer.classList.remove('hidden');
+          progressSection.classList.add('hidden');
+          statusText.classList.remove('hidden');
+          progressSection.classList.remove('writing');
+      }
+
+      // 2. HANDLE RECORDING BUTTONS (Same logic as before)
       recordBtn.disabled = false;
-      pauseBtn.classList.add('hidden'); // Hide pause by default
+      pauseBtn.classList.add('hidden');
 
       if (state === 'recording') {
-          // Main Button -> STOP (Red)
           recordBtn.textContent = 'Stop Recording';
           recordBtn.style.backgroundColor = '#e74c3c';
           recordBtn.setAttribute('data-state', 'recording');
           
-          // Pause Button -> PAUSE (Orange)
           pauseBtn.classList.remove('hidden');
           pauseBtn.textContent = 'Pause';
           pauseBtn.setAttribute('data-paused', 'false');
@@ -61,30 +96,20 @@ document.addEventListener('DOMContentLoaded', () => {
           statusText.style.color = "#e74c3c";
       } 
       else if (state === 'paused') {
-          // Main Button -> STOP (Red)
           recordBtn.textContent = 'Stop Recording';
           recordBtn.style.backgroundColor = '#e74c3c';
-          recordBtn.setAttribute('data-state', 'recording'); // Still conceptually recording
+          recordBtn.setAttribute('data-state', 'recording');
 
-          // Pause Button -> RESUME (Green)
           pauseBtn.classList.remove('hidden');
           pauseBtn.textContent = 'Resume';
           pauseBtn.setAttribute('data-paused', 'true');
 
           statusText.textContent = "Recording Paused";
-          statusText.style.color = "#f39c12"; // Orange text
+          statusText.style.color = "#f39c12";
       }
-      else if (state === 'processing') {
-          recordBtn.textContent = 'Processing...';
-          recordBtn.style.backgroundColor = '#3498db'; // Blue
-          recordBtn.disabled = true;
-          
-          statusText.textContent = "Transcribing audio...";
-          statusText.style.color = "#3498db";
-      } 
-      else { // IDLE
+      else if (state === 'idle') {
           recordBtn.textContent = 'Start Recording';
-          recordBtn.style.backgroundColor = '#2ecc71'; // Green
+          recordBtn.style.backgroundColor = '#2ecc71';
           recordBtn.setAttribute('data-state', 'idle');
           
           statusText.textContent = "Ready to record tab audio";

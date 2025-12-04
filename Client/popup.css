@@ -3,7 +3,7 @@ body {
     background-color: #f8f9fa;
     margin: 0;
     padding: 0;
-    width: 300px;
+    width: 320px;
     display: flex;
     justify-content: center;
 }
@@ -15,13 +15,20 @@ body {
 }
 
 h1 { font-size: 18px; color: #202124; margin-bottom: 10px; font-weight: 500; }
-.logo { width: 120px; height: auto; margin: 15px auto; display: block; }
-p { font-size: 14px; color: #5f6368; margin-bottom: 20px; }
+.logo { width: 100px; height: auto; margin: 10px auto; display: block; }
 
-/* Button Group Layout */
+/* Status Text (Main) */
+#status-text {
+    font-size: 14px;
+    color: #5f6368;
+    margin-bottom: 20px;
+    height: 20px; /* Prevent layout jump */
+}
+
+/* Button Group */
 .button-group {
     display: flex;
-    gap: 10px; /* Space between buttons */
+    gap: 10px;
     justify-content: center;
 }
 
@@ -37,12 +44,76 @@ button {
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     transition: background-color 0.2s;
 }
-
 button:active { transform: translateY(1px); }
 
-/* Utility to hide elements */
 .hidden { display: none !important; }
 
-/* Specific Colors handled in JS, but defaults here */
 #record-btn { background-color: #2ecc71; }
-#pause-btn { background-color: #f39c12; } /* Orange for Pause */
+#pause-btn { background-color: #f39c12; }
+
+/* --- NEW: Progress Bar Styles --- */
+
+#progress-section {
+    margin-top: 10px;
+    text-align: left;
+}
+
+.progress-info {
+    text-align: center;
+    margin-bottom: 5px;
+}
+
+#progress-percent {
+    font-size: 18px;
+    font-weight: bold;
+    color: #202124;
+}
+
+/* The Gray Track */
+.progress-track {
+    position: relative;
+    width: 100%;
+    height: 2px;
+    background-color: #e0e0e0;
+    margin: 15px 0 25px 0; /* Space for the feather to stick out */
+}
+
+/* The Black Line (Writing ink) */
+#progress-line {
+    height: 100%;
+    background-color: #202124;
+    width: 0%; /* JS will change this */
+    transition: width 0.3s ease-out;
+    border-radius: 2px;
+}
+
+/* The Feather Icon */
+#feather-icon {
+    position: absolute;
+    top: -22px; /* Sits on top of the line */
+    left: 0%;  /* JS will sync this with width */
+    transform: translateX(-2px) rotate(0deg); /* Slight adjustment */
+    transition: left 0.3s ease-out;
+    pointer-events: none;
+}
+
+/* Wiggle animation when writing */
+@keyframes wiggle {
+    0% { transform: translateX(-2px) rotate(0deg); }
+    25% { transform: translateX(-2px) rotate(-10deg); }
+    75% { transform: translateX(-2px) rotate(5deg); }
+    100% { transform: translateX(-2px) rotate(0deg); }
+}
+
+.writing #feather-icon {
+    animation: wiggle 0.5s infinite;
+}
+
+/* Detail Step Text (Below line) */
+#step-text {
+    font-size: 12px;
+    color: #888;
+    text-align: center;
+    margin-top: 5px;
+    font-style: italic;
+}
